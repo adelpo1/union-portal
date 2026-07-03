@@ -1,0 +1,262 @@
+'use client';
+import { useState } from 'react';
+
+export default function App() {
+  // 1. الحالات (States)
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [activeTab, setActiveTab] = useState<'profile' | 'attendance' | 'admin'>('profile');
+  const [attendCode, setAttendCode] = useState('');
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  const [formData, setFormData] = useState({ name: '', phone: '', id: '', password: '' });
+  const [newActivityName, setNewActivityName] = useState('');
+  const [generatedCode, setGeneratedCode] = useState('');
+
+  // بيانات الأكواد والورش
+  const [activeActivities, setActiveActivities] = useState([
+    { code: 'M2026', name: 'مؤتمر القيادة الشبابية' },
+    { code: 'C101', name: 'كورس الذكاء الاصطناعي' }
+  ]);
+
+  // بيانات الأعضاء
+  const [registeredMembers, setRegisteredMembers] = useState([
+    {
+      name: 'أحمد محمد علي',
+      phone: '01012345678',
+      id: '2026/01',
+      passwordHash: '123456',
+      attendanceCount: 3,
+      absenceCount: 1,
+      rating: 'ممتاز',
+      history: ['ورشة إعداد القادة - بتاريخ: ١/٧/٢٠٢٦']
+    }
+  ]);
+
+  const [currentUser, setCurrentUser] = useState<any>(null);
+
+  // توليد كود عشوائي
+  const generateRandomCode = () => {
+    if (!newActivityName) {
+      alert('اكتب اسم النشاط أو المحاضرة الأول يا بطل!');
+      return;
+    }
+    const randomNumber = Math.floor(1000 + Math.random() * 9000);
+    setGeneratedCode(`TR-${randomNumber}`);
+  };
+
+  // حفظ الكود
+  const handleSaveActivity = () => {
+    if (!newActivityName || !generatedCode) {
+      alert('يرجى كتابة اسم النشاط وتوليد الكود أولاً!');
+      return;
+    }
+    setActiveActivities([...activeActivities, { code: generatedCode, name: newActivityName }]);
+    alert(`تم إطلاق الكود [ ${generatedCode} ] بنجاح!`);
+    setNewActivityName('');
+    setGeneratedCode('');
+  };
+
+  // تسجيل حساب جديد
+  const handleSignUp = () => {
+    const { name, phone, id, password } = formData;
+    if (!name || !phone || !id || !password) {
+      alert('برجاء fill جميع الحقول المطلوب!');
+      return;
+    }
+    if (registeredMembers.some(m => m.id === id) || id.toLowerCase() === 'admin') {
+      alert('رقم العضوية هذا مسجل بالفعل!');
+      return;
+    }
+    setRegisteredMembers([...registeredMembers, {
+      name, phone, id, passwordHash: password,
+      attendanceCount: 0, absenceCount: 0, rating: 'لم يقيم بعد', history: []
+    }]);
+    alert('تم تسجيل العضوية بنجاح!');
+    setAuthMode('login');
+  };
+
+  // تسجيل الدخول
+  const handleLogin = () => {
+    const { id, password } = formData;
+    if (id.toLowerCase() === 'admin' && password === 'admin123') {
+      setIsAdmin(true);
+      setCurrentUser({ name: 'مسؤول لجنة التدريب', id: 'ADMIN' });
+      setIsLoggedIn(true);
+      setActiveTab('admin');
+      return;
+    }
+    const found = registeredMembers.find(m => m.id === id && m.passwordHash === password);
+    if (found) {
+      setIsAdmin(false);
+      setCurrentUser(found);
+      setIsLoggedIn(true);
+      setActiveTab('profile');
+    } else {
+      alert('رقم العضوية أو كلمة المرور غير صحيحة!');
+    }
+  };
+
+  // تسجيل الحضور بالكود
+  const handleAttendance = () => {
+    const matching = activeActivities.find(act => act.code === attendCode.trim());
+    if (matching) {
+      if (currentUser.history.some((h: string) => h.includes(matching.name))) {
+        alert('أنت مسجل حضور هنا بالفعل!');
+        return;
+      }
+      const today = new Date().toLocaleDateString('ar-EG');
+      const updatedUser = {
+        ...currentUser,
+        attendanceCount: currentUser.attendanceCount + 1,
+        history: [`${matching.name} - بتاريخ: ${today}`, ...currentUser.history]
+      };
+      setCurrentUser(updatedUser);
+      setRegisteredMembers(registeredMembers.map(m => m.id === currentUser.id ? updatedUser : m));
+      alert(`تم تسجيل حضورك في: ${matching.name}`);
+      setAttendCode('');
+    } else {
+      alert('كود غير صحيح!');
+    }
+  };
+
+  if (!isLoggedIn) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 p-4 text-right" dir="rtl">
+        <div className="bg-white/80 backdrop-blur-lg p-8 rounded-3xl text-slate-800 w-full max-w-md border border-blue-100 shadow-xl">
+          <div className="text-center mb-6">
+            <div className="bg-gradient-to-br from-blue-600 to-indigo-600 w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-lg text-white text-xl">🎓</div>
+            <h1 className="text-xl font-bold bg-gradient-to-r from-blue-700 to-indigo-900 bg-clip-text text-transparent leading-relaxed">
+              تسجيل حضور أعضاء لجنة التدريب والتثقيف
+            </h1>
+            <p className="text-slate-500 text-xs mt-1 font-medium">النظام الموحد لإدارة ومتابعة اللجان</p>
+          </div>
+
+          <div className="flex bg-slate-100 p-1.5 rounded-2xl mb-6 border border-slate-200/50">
+            <button onClick={() => setAuthMode('login')} className={`flex-1 py-2 text-center text-sm font-bold rounded-xl transition-all ${authMode === 'login' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500'}`}>تسجيل الدخول</button>
+            <button onClick={() => setAuthMode('signup')} className={`flex-1 py-2 text-center text-sm font-bold rounded-xl transition-all ${authMode === 'signup' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500'}`}>عضوية جديدة</button>
+          </div>
+
+          <div className="space-y-4">
+            {authMode === 'signup' && (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs text-slate-600 mb-1 font-bold">الاسم الثلاثي</label>
+                  <input className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:border-blue-500" placeholder="اكتب اسمك بالكامل" onChange={(e) => setFormData({...formData, name: e.target.value})} />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-600 mb-1 font-bold">رقم الهاتف</label>
+                  <input className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-left font-mono" placeholder="01xxxxxxxxx" onChange={(e) => setFormData({...formData, phone: e.target.value})} />
+                </div>
+              </div>
+            )}
+            <div>
+              <label className="block text-xs text-slate-600 mb-1 font-bold">رقم العضوية</label>
+              <input className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-mono" placeholder="مثال: 2026/01" onChange={(e) => setFormData({...formData, id: e.target.value})} />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-600 mb-1 font-bold">كلمة المرور</label>
+              <input type="password" className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm" placeholder="••••••••" onChange={(e) => setFormData({...formData, password: e.target.value})} />
+            </div>
+
+            <button onClick={authMode === 'login' ? handleLogin : handleSignUp} className={`w-full text-white py-3 rounded-xl font-bold mt-2 shadow-md transition-all ${authMode === 'login' ? 'bg-blue-600 hover:bg-blue-500' : 'bg-emerald-600 hover:bg-emerald-500'}`}>
+              {authMode === 'login' ? 'تأكيد ودخول البروفايل' : 'تسجيل الحساب بالسيستم'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col md:flex-row bg-slate-50 text-slate-800 text-right" dir="rtl">
+      {/* Sidebar */}
+      <div className="w-full md:w-64 bg-slate-900 p-6 border-l border-slate-200 flex flex-col justify-between text-white shadow-xl">
+        <div>
+          <div className="flex items-center gap-3 mb-8 pb-4 border-b border-white/10">
+            <div className="bg-blue-600 p-2 rounded-xl text-lg text-white">🔹</div>
+            <div>
+              <h2 className="font-bold text-xs text-blue-400">لجنة التدريب والتثقيف</h2>
+              <p className="text-[11px] text-slate-400 font-medium">السيستم المركزي</p>
+            </div>
+          </div>
+          <nav className="space-y-1.5">
+            {isAdmin ? (
+              <button onClick={() => setActiveTab('admin')} className={`flex items-center gap-3 w-full p-3 rounded-xl text-right font-medium transition-all ${activeTab === 'admin' ? 'bg-blue-600 text-white shadow-md font-bold' : 'hover:bg-white/5 text-slate-400'}`}>📊 إدارة الأعضاء والأكواد</button>
+            ) : (
+              <>
+                <button onClick={() => setActiveTab('profile')} className={`flex items-center gap-3 w-full p-3 rounded-xl text-right font-medium transition-all ${activeTab === 'profile' ? 'bg-blue-600 text-white shadow-md font-bold' : 'hover:bg-white/5 text-slate-400'}`}>👤 الملف الشخصي</button>
+                <button onClick={() => setActiveTab('attendance')} className={`flex items-center gap-3 w-full p-3 rounded-xl text-right font-medium transition-all ${activeTab === 'attendance' ? 'bg-blue-600 text-white shadow-md font-bold' : 'hover:bg-white/5 text-slate-400'}`}>⏱️ تسجيل الحضور</button>
+              </>
+            )}
+          </nav>
+        </div>
+        <div className="mt-8 pt-4 border-t border-white/10 text-center">
+          <button onClick={() => { setIsLoggedIn(false); setIsAdmin(false); }} className="text-xs text-rose-400 hover:bg-rose-500/5 w-full block p-2 rounded-lg">❌ تسجيل الخروج</button>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 p-6 md:p-10 overflow-y-auto">
+        {activeTab === 'profile' && !isAdmin && currentUser && (
+          <div className="space-y-6">
+            <div className="bg-gradient-to-r from-blue-600 via-blue-700 to-indigo-800 p-6 rounded-2xl text-white shadow-md">
+              <h1 className="text-2xl font-bold">أهلاً بك، {currentUser.name} 👋</h1>
+              <p className="text-blue-100 mt-1 text-xs">رقم العضوية: {currentUser.id}</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+              <div className="bg-white p-5 rounded-2xl border border-blue-100 shadow-sm flex items-center justify-between">
+                <div><p className="text-slate-500 text-xs font-bold">الحضور</p><h3 className="text-3xl font-bold text-emerald-600 mt-1">{currentUser.attendanceCount}</h3></div>
+                <div className="text-xl bg-emerald-50 p-3 rounded-xl text-emerald-500">✓</div>
+              </div>
+              <div className="bg-white p-5 rounded-2xl border border-blue-100 shadow-sm flex items-center justify-between">
+                <div><p className="text-slate-500 text-xs font-bold">الغياب</p><h3 className="text-3xl font-bold text-rose-600 mt-1">{currentUser.absenceCount}</h3></div>
+                <div className="text-xl bg-rose-50 p-3 rounded-xl text-rose-500">⚠️</div>
+              </div>
+              <div className="bg-white p-5 rounded-2xl border border-blue-100 shadow-sm flex items-center justify-between">
+                <div><p className="text-slate-500 text-xs font-bold">التقييم</p><h3 className="text-2xl font-bold text-amber-500 mt-1">{currentUser.rating}</h3></div>
+                <div className="text-xl bg-amber-50 p-3 rounded-xl text-amber-500">⭐</div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'attendance' && !isAdmin && (
+          <div className="max-w-md mx-auto mt-6 bg-white p-8 rounded-2xl border border-blue-100 shadow-md">
+            <h3 className="text-lg font-bold text-slate-700 text-center mb-4">أدخل كود النشاط الموزع في المحاضرة</h3>
+            <input value={attendCode} onChange={(e) => setAttendCode(e.target.value)} placeholder="مثال: TR-5421" className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-center font-mono font-bold text-lg text-blue-600 focus:outline-none" />
+            <button onClick={handleAttendance} className="w-full bg-blue-600 text-white py-3 rounded-xl font-bold mt-4 shadow-md">تأكيد الحضور</button>
+          </div>
+        )}
+
+        {activeTab === 'admin' && isAdmin && (
+          <div className="space-y-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="bg-white p-6 rounded-2xl border border-blue-100 shadow-sm space-y-4">
+                <h3 className="font-bold text-slate-800 text-base">✨ توليد أكواد حضور جديدة</h3>
+                <input type="text" value={newActivityName} onChange={(e) => setNewActivityName(e.target.value)} placeholder="مثال: ورشة عمل الموارد البشرية" className="w-full p-2.5 border border-slate-200 bg-slate-50 rounded-xl text-sm" />
+                <div className="flex gap-2">
+                  <button onClick={generateRandomCode} className="bg-slate-800 text-white font-bold text-xs px-4 py-2 rounded-xl">توليد كود</button>
+                  <input type="text" readOnly value={generatedCode} className="flex-1 p-2 border bg-slate-100 rounded-xl font-mono text-center text-blue-600 font-bold" />
+                </div>
+                <button onClick={handleSaveActivity} className="w-full bg-blue-600 text-white font-bold py-2.5 rounded-xl text-sm">إطلاق الكود 🚀</button>
+              </div>
+
+              <div className="bg-white p-6 rounded-2xl border border-blue-100 shadow-sm">
+                <h3 className="font-bold text-slate-800 text-base mb-3">🔑 الأكواد الفعالة حالياً</h3>
+                <div className="space-y-2">
+                  {activeActivities.map((act, idx) => (
+                    <div key={idx} className="flex justify-between items-center p-2.5 bg-slate-50 border rounded-xl text-xs">
+                      <span className="text-slate-700 font-bold">{act.name}</span>
+                      <span className="font-mono bg-blue-50 text-blue-600 px-2.5 py-1 rounded-lg font-bold">{act.code}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
